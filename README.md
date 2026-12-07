@@ -17,14 +17,13 @@ addresses are in this repository.
 
 ## What works locally
 
-- On/off (DP 20)
+- On/off and master brightness (DP 20 / 22)
 - Layer choice: Aurora, Ambient or White, freely combinable (DP 101 / 102 / 103).
-  These are the three tabs of the phone app; the cloud-only `work_mode` (DP 21)
-  is not used and does not exist locally.
-- Aurora scenes 1–8 (DP 104), including the two multi-colour RGB scenes
-- Ambient modes 1–6 (DP 107) and animation speed 1–100 (DP 108)
-- Colour (DP 24) and colour brightness (DP 110)
-- White brightness (DP 22) and white colour temperature (DP 23, 2700–6500 K)
+  Each layer is exposed as its own `light` entity with dedicated controls:
+  - **White light**: On/off (DP 103), brightness (DP 22) and colour temperature (DP 23, 2700–6500 K).
+  - **Ambient light**: On/off (DP 102), colour wheel (DP 24) and ambient animation modes 1–6 (DP 107) directly as light effects.
+  - **Aurora light**: On/off (DP 101), brightness (DP 22) and aurora scenes 1–8 (DP 104) directly as light effects.
+- Ambient animation speed 1–100 (DP 108)
 - Countdown timer (DP 26 in seconds, DP 109 in minutes)
 
 ## What does not work locally
@@ -53,21 +52,20 @@ as a music entity.
    version **3.5**.
 
 Give the device a name you like; entity IDs are derived from it, for example
-`light.aurora_floor_lamp`, `switch.aurora_floor_lamp_aurora`,
-`select.aurora_floor_lamp_scene` and `number.aurora_floor_lamp_timer`. The
-friendly names in the profile are English; rename them freely.
+`light.aurora_floor_lamp`, `light.aurora_floor_lamp_aurora`,
+`light.aurora_floor_lamp_ambient`, `light.aurora_floor_lamp_wit` and
+`number.aurora_floor_lamp_timer`. The friendly names in the profile are English;
+rename them freely.
 
 ## Entities
 
 | Entity | DP | Notes |
 |---|---|---|
-| `light` | 20, 21, 22, 23, 24 | main light: on/off, white brightness, colour temperature, colour |
-| `switch` Aurora | 101 | aurora layer |
-| `switch` Ambient | 102 | ambient layer |
-| `switch` White | 103 | white layer |
-| `select` Scene | 104 | aurora scene 1–8 |
-| `select` Ambient mode | 107 | ambient animation 1–6 |
-| `number` Ambient speed | 108 | 1–100 |
+| `light` (Main) | 20, 22 | main light: on/off, master brightness |
+| `light` Aurora | 101, 22, 104 | aurora layer: on/off, brightness, scenes 1–8 as effects |
+| `light` Ambient | 102, 21, 24, 107 | ambient layer: on/off, colour wheel (HS), ambient modes 1–6 as effects |
+| `light` White | 103, 21, 22, 23 | white layer: on/off, brightness, colour temperature (2700–6500 K) |
+| `number` Ambient speed | 108 | animation speed, 1–100 |
 | `number` Timer | 26 | countdown in seconds, 0–86400 |
 
 The layers can be on at the same time; the lamp mixes them.
@@ -77,8 +75,8 @@ The layers can be on at the same time; the lamp mixes them.
 | DP | Type | Meaning | Values |
 |---|---|---|---|
 | 20 | boolean | power | the only real on/off |
-| 21 | string | `color_mode` | not available locally (`null`); unused |
-| 22 | integer | white brightness | 10–1000 |
+| 21 | string | `color_mode` | `white` or `colour`; sets operating mode |
+| 22 | integer | white / layer brightness | 10–1000 |
 | 23 | integer | white colour temperature | 0–1000, mapped to 2700–6500 K |
 | 24 | hex | colour | `hhhhssssvvvv`: h 0–360, s 0–1000, v 0–1000 |
 | 25 | — | — | `null` |
