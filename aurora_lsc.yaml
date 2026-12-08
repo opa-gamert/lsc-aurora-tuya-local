@@ -26,7 +26,7 @@ entities:
       - id: 101
         type: boolean
         name: switch
-      - id: 22
+      - id: 110
         type: integer
         name: brightness
         optional: true
@@ -143,6 +143,40 @@ entities:
           - target_range:
               min: 2700
               max: 6500
+  - entity: select
+    name: "Ambient modus"
+    icon: "mdi:palette-swatch"
+    dps:
+      - id: 106
+        type: string
+        name: option
+        optional: true
+        mapping:
+          - dps_val: colour
+            value: "Kleur"
+          - dps_val: mode
+            value: "Animatie"
+  - entity: select
+    name: "Muziekmodus"
+    icon: "mdi:music"
+    dps:
+      - id: 105
+        type: string
+        name: option
+        optional: true
+        mapping:
+          - dps_val: "0101000364320000006400006400786400f064003c6400b464012c64000000"
+            value: "Rock"
+          - dps_val: "0101000264320000006400005000785000f050003c5000b450012c50000000"
+            value: "Jazz"
+          - dps_val: "0101001264320000006400006400786400f064003c6400b464012c64000000"
+            value: "Classic"
+          - dps_val: "0101010264320100006400006400786400f064003c6400b464012c64000000"
+            value: "Roll"
+          - dps_val: "0101020064320100006400006400786400f064003c6400b464012c64"
+            value: "Energy"
+          - dps_val: "0101031064320100006400006400786400f064003c6400b464012c64000000"
+            value: "Spectrum"
   - entity: number
     name: "Ambient snelheid"
     icon: "mdi:speedometer"
@@ -167,3 +201,14 @@ entities:
         range:
           min: 0
           max: 86400
+  - entity: sensor
+    name: "Timer resterend"
+    icon: "mdi:timer-sand"
+    class: duration
+    category: diagnostic
+    dps:
+      - id: 109
+        type: integer
+        name: sensor
+        optional: true
+        unit: min
