@@ -27,9 +27,10 @@ addresses are in this repository.
 - Ambient animation speed 1–100 (DP 108)
 - Countdown timer (DP 26 in seconds, DP 109 in minutes, both exposed: a `number`
   to set it and a diagnostic `sensor` that shows the time left)
-- The music-mode setting (DP 105) is **write-only**: a write reaches the lamp and
-  the app, but the mode itself cannot be selected from Home Assistant yet. See
-  [Music mode](#music-mode-dp-105--write-only-and-not-yet-usable).
+- Music mode (DP 105): the six modes Rock, Jazz, Classic, Roll, Energy and
+  Spectrum can be selected from Home Assistant, each with its own sensitivity.
+  DP 105 is **write-only** — the lamp never reports it, so the `select` shows
+  *unknown* after a change. See [Music mode](#music-mode-dp-105).
 
 ## What does not work locally
 
@@ -41,40 +42,62 @@ The obvious suspect for music, DP 110, turned out to be **colour brightness**,
 not music: it writes the `v` component of DP 24. So it is exposed as part of the
 light, not as a music entity.
 
-## Music mode (DP 105) — write-only and not yet usable
+## Music mode (DP 105)
 
-Earlier versions of this profile said music was cloud-only. That is only half
-true. DP 105 never appears in a local status response (`updatedps` returns
-nothing either), so nothing can be read back, but **a write to it does arrive**:
-the app changes immediately, including the per-mode sensitivity sliders.
-What does not work yet is selecting a mode — every payload tried so far ends up
-as Rock at 0 % sensitivity.
+The music modes can be selected locally, but DP 105 is **write-only**: it never
+appears in a local status response (`updatedps` returns nothing either), so the
+lamp never echoes what was set and the `select` reads `unknown` after every
+change. The write itself does arrive; the app shows the new mode immediately.
 
-What was measured on 8 December 2026:
+### Payload format
 
-- A local monitor sees only DP `20, 22, 23, 24, 26, 101, 102, 103, 104, 109`.
-  DP 105 is never reported, so a `select` bound to it reads `unknown` after every
-  change. The lamp does not echo the value.
-- **The app decodes DP 105 as Base64.** It is not hex and not plain text. A test
+The value on DP 105 is **Base64** of exactly **8 bytes**:
+
+| Byte | Meaning | Range |
+|---|---|---|
+| 0 | active music mode | 1 = Rock, 2 = Jazz, 3 = Classic, 4 = Roll, 5 = Energy, 6 = Spectrum |
+| 1 | active flag | observed only as `1` |
+| 2 | sensitivity Rock | 0–100 |
+| 3 | sensitivity Jazz | 0–100 |
+| 4 | sensitivity Classic | 0–100 |
+| 5 | sensitivity Roll | 0–100 |
+| 6 | sensitivity Energy | 0–100 |
+| 7 | sensitivity Spectrum | 0–100 |
+
+The app resends the **whole record** on every change, including the five modes
+that were not touched. A single write therefore carries a mode and all six
+sensitivities together; the sensitivities are per mode, not one global value.
+
+Example: Roll at 80 % everywhere
+
+```
+04 01 50 50 50 50 50 50  →  BAFQUFBQUFA=
+```
+
+The six values this profile ships with are all at 80 %, for example
+`BQFQUFBQUFA=` (Energy) and `BgFQUFBQUFA=` (Spectrum).
+
+### How it was established (9 December 2026)
+
+- **The app decodes DP 105 as Base64**, not as hex and not as plain text. A test
   that wrote 31-byte hex strings such as `010100036432…` was decoded by the app
-  *as Base64*: the six sensitivity values the app then displayed (53, 94, 77,
-  55, 100, 100) are exactly bytes 1, 2, 4, 5, 7 and 8 of the Base64 decoding of
-  that ASCII string, with anything above 100 clamped to 100. So the payload on
-  the wire has to be Base64 of the binary structure, and the binary structure is
-  what the app parses.
-- Copying the six Base64 presets from another Tuya profile
-  (`hdmi_ambient65_light.yaml`, its DP 52 "music style") does not select a mode
-  here: every option lands on Rock with 0 % sensitivity.
-- The payload carries **per-mode sensitivity bytes**, several in one value, not a
-  single global sensitivity. Which offset belongs to which mode, and which byte
-  selects the active mode, is not known yet.
-- Tuya's published local-music layout (`MicMusicFormatter`: version, power, id,
-  option nibble, speed, sensitivity, three bytes, brightness, then 3-byte
-  hue/saturation units) does not fit these measurements one-to-one.
-
-The `Muziekmodus` select is in the profile as an experiment; treat its six
-options as placeholders. The authoritative bytes will have to come from capturing
-what the official app itself writes to DP 105.
+  *as Base64*: the six sensitivity values it then displayed (53, 94, 77, 55, 100,
+  100) are exactly bytes 1, 2, 4, 5, 7 and 8 of the Base64 decoding of that ASCII
+  string, clamped at 100. That ruled out hex and pointed at a binary record.
+- Copying the six presets from another Tuya profile (`hdmi_ambient65_light.yaml`,
+  its DP 52 "music style") does not work here: every option landed on Rock at 0 %.
+- The real values came from capturing what the official app writes. The Tuya
+  cloud MQTT report for DP 105 (unknown to `tuya-local`, which is why
+  `xtend_tuya` logged it) gave a Base64 value per action. Selecting the six modes
+  in turn changed only byte 0; adjusting the sensitivity of the selected mode
+  changed only its own byte. That fixes the layout above.
+- The mode numbers differ from Tuya's documented remap (raw id 0/1/2/3 with an
+  option nibble) and the payload is far shorter than Tuya's published
+  `MicMusicFormatter` layout (version, power, id, option nibble, speed,
+  sensitivity, three bytes, brightness, then 3-byte hue/saturation units). That
+  layout does **not** apply to this firmware.
+- Byte 1 has only ever been seen as `1`; whether `0` stops the music is not
+  verified.
 
 ## Installation
 
@@ -103,7 +126,7 @@ rename them freely.
 | `light` Ambient | 102, 21, 24, 107 | ambient layer: on/off, colour wheel (HS), ambient modes 1–6 as effects |
 | `light` White | 103, 21, 22, 23 | white layer: on/off, brightness, colour temperature (2700–6500 K) |
 | `select` Ambient mode | 106 | `colour` or `mode`, i.e. static colour or animation |
-| `select` Music mode | 105 | experimental, write-only; does not select a mode yet |
+| `select` Music mode | 105 | Rock/Jazz/Classic/Roll/Energy/Spectrum, sensitivity 80 %; write-only, reads `unknown` |
 | `number` Ambient speed | 108 | animation speed, 1–100 |
 | `number` Timer | 26 | countdown in seconds, 0–86400 |
 | `sensor` Timer remaining | 109 | diagnostic, minutes left |
@@ -126,7 +149,7 @@ The layers can be on at the same time; the lamp mixes them.
 | 102 | boolean | ambient layer | app tab 2 |
 | 103 | boolean | white layer | app tab 3 |
 | 104 | string | aurora scene | `"1"`–`"8"` |
-| 105 | string | music data | Base64 of a binary music record; write-only, never reported locally |
+| 105 | string | music data | Base64 of 8 bytes: mode, flag, six per-mode sensitivities; write-only |
 | 106 | string | ambient mode | `colour` or `mode` |
 | 107 | string | ambient mode | `"1"`–`"6"` |
 | 108 | integer | ambient speed | 1–100 |
@@ -178,7 +201,10 @@ Ambient modes (DP 107):
 - **Aurora and Ambient animations are generated by the lamp.** Only the scene,
   mode and speed are sent; no per-frame data flows from Home Assistant.
 - **A write-only DP reads back as unknown.** DP 105 is never part of a status
-  response, so a `select` on it cannot show its own state.
+  response, so the music `select` cannot show its own state.
+- **A music write replaces all six sensitivities.** DP 105 carries the mode plus
+  every mode's sensitivity; sending a payload with only one value changed still
+  overwrites the other five.
 
 ## How this was worked out
 
@@ -188,10 +214,12 @@ a time and watching the lamp and the remaining DPs, and by monitoring all DPs
 while operating the official app. Values that read `null` in every state, and
 that change nothing when written, are not exposed.
 
-Music mode was narrowed down separately: writes to DP 105 were compared with what
-the app displayed, a local status monitor and `updatedps` were used to confirm the
-DP is write-only, and a deliberate hex-versus-Base64 experiment showed that the
-app Base64-decodes the value and reads a per-mode structure out of it.
+Music mode was solved separately: writes to DP 105 were compared with what the
+app displayed, and a local status monitor and `updatedps` confirmed the DP is
+write-only. A deliberate hex-versus-Base64 experiment showed the app Base64-
+decodes the value. The exact layout came from logging the Tuya cloud MQTT report
+for DP 105 while operating the app, which is the only place the written value can
+be observed.
 
 ## License
 
