@@ -2,7 +2,7 @@
 
 A device profile for Home Assistant that drives the **LSC Smart Connect Aurora
 floor lamp** locally, without the Tuya cloud: aurora scenes, ambient animations,
-animation speed, white light, colour, the music-mode setting and a countdown
+animation speed, white light, colour, the six music modes and a countdown
 timer.
 
 | | |
@@ -27,10 +27,11 @@ addresses are in this repository.
 - Ambient animation speed 1–100 (DP 108)
 - Countdown timer (DP 26 in seconds, DP 109 in minutes, both exposed: a `number`
   to set it and a diagnostic `sensor` that shows the time left)
-- Music mode (DP 105): the six modes Rock, Jazz, Classic, Roll, Energy and
-  Spectrum can be selected from Home Assistant, each with its own sensitivity.
-  DP 105 is **write-only** — the lamp never reports it, so the `select` shows
-  *unknown* after a change. See [Music mode](#music-mode-dp-105).
+- Music mode (DP 105): one button per mode — Rock, Jazz, Classic, Roll, Energy
+  and Spectrum — each sending the complete 8-byte record with every sensitivity
+  at 80 %, plus a text field that sends any Base64 payload to DP 105 for helpers
+  and automations. DP 105 is **write-only** — the lamp never reports it, so
+  nothing reads back. See [Music mode](#music-mode-dp-105).
 
 ## What does not work locally
 
@@ -44,10 +45,15 @@ light, not as a music entity.
 
 ## Music mode (DP 105)
 
-The music modes can be selected locally, but DP 105 is **write-only**: it never
-appears in a local status response (`updatedps` returns nothing either), so the
-lamp never echoes what was set and the `select` reads `unknown` after every
-change. The write itself does arrive; the app shows the new mode immediately.
+The six modes are exposed as **buttons**, each sending a complete 8-byte record
+with all six sensitivities at 80 %, plus one **text field** that sends exactly the
+Base64 string you type to DP 105. The text field is what makes the mode usable
+from helpers and automations: anything that decodes to 8 bytes can be sent.
+
+DP 105 is **write-only**: it never appears in a local status response
+(`updatedps` returns nothing either), so Home Assistant cannot show the current
+mode, the pause state or the sensitivities. The write itself does arrive; the app
+shows the new state immediately.
 
 ### Payload format
 
@@ -68,10 +74,20 @@ The app resends the **whole record** on every change, including the five modes
 that were not touched. A single write therefore carries a mode and all six
 sensitivities together; the sensitivities are per mode, not one global value.
 
+### Records shorter than 8 bytes
+
+A write shorter than 8 bytes is completed by the lamp itself with **50 for every
+sensitivity** — the factory default, not 0 and not "leave the others alone". A
+2-byte write such as `AwE=` (Classic, running) therefore also resets all six
+sensitivities to 50, after which the lamp reports `AwEyMjIyMjI=`
+(`03 01 32 32 32 32 32 32`). Every write from this profile is a complete 8-byte
+record for that reason.
+
 Byte 1 is a run/pause flag: `1` lets the colours follow the music, `0` pauses the
 effect and the lamp holds the colour it happened to show at that instant — the
-same result as tapping the active mode again in the app. The `select` in Home
-Assistant always sends `1`, so choosing an option also resumes a paused effect.
+same result as tapping the active mode again in the app. The six buttons always
+send `1`, so pressing one also resumes a paused effect. A pause is reachable
+through the text field, which passes the payload through unchanged — see below.
 
 Example: Roll at 80 % everywhere
 
@@ -79,8 +95,24 @@ Example: Roll at 80 % everywhere
 04 01 50 50 50 50 50 50  →  BAFQUFBQUFA=
 ```
 
-The six values this profile ships with are all at 80 %, for example
+Every button sends 80 % for all six sensitivities, for example
 `BQFQUFBQUFA=` (Energy) and `BgFQUFBQUFA=` (Spectrum).
+
+### From a helper or automation
+
+The text field takes any Base64 payload, so a pause or a custom record is one
+service call:
+
+```yaml
+action: text.set_value
+target:
+  entity_id: text.aurora_floor_lamp_muziek_payload
+data:
+  value: "BgBQUFBQUFA="   # Spectrum, paused, all six at 80 %
+```
+
+The entity ID follows the device name, so `text.aurora_floor_lamp_muziek_payload`
+becomes whatever prefix your own device uses.
 
 ### How it was established (9 December 2026)
 
@@ -121,9 +153,10 @@ The six values this profile ships with are all at 80 %, for example
 
 Give the device a name you like; entity IDs are derived from it, for example
 `light.aurora_floor_lamp`, `light.aurora_floor_lamp_aurora`,
-`light.aurora_floor_lamp_ambient`, `light.aurora_floor_lamp_wit` and
-`number.aurora_floor_lamp_timer`. The friendly names in the profile are English;
-rename them freely.
+`light.aurora_floor_lamp_ambient`, `light.aurora_floor_lamp_wit`,
+`number.aurora_floor_lamp_timer` and
+`text.aurora_floor_lamp_muziek_payload`. The friendly names in the profile can
+be renamed freely.
 
 ## Entities
 
@@ -134,7 +167,8 @@ rename them freely.
 | `light` Ambient | 102, 21, 24, 107 | ambient layer: on/off, colour wheel (HS), ambient modes 1–6 as effects |
 | `light` White | 103, 21, 22, 23 | white layer: on/off, brightness, colour temperature (2700–6500 K) |
 | `select` Ambient mode | 106 | `colour` or `mode`, i.e. static colour or animation |
-| `select` Music mode | 105 | Rock/Jazz/Classic/Roll/Energy/Spectrum at 80 %, always with the run flag set, so picking one also resumes a paused effect; write-only, reads `unknown` |
+| `button` Music mode ×6 | 105 | Rock/Jazz/Classic/Roll/Energy/Spectrum, each sending the full record with all six sensitivities at 80 % and the run flag set, so pressing one also resumes a paused effect; write-only, so the buttons carry no state |
+| `text` Music payload | 105 | sends the typed Base64 straight to DP 105, e.g. `BgBQUFBQUFA=` to pause; write-only |
 | `number` Ambient speed | 108 | animation speed, 1–100 |
 | `number` Timer | 26 | countdown in seconds, 0–86400 |
 | `sensor` Timer remaining | 109 | diagnostic, minutes left |
@@ -209,14 +243,18 @@ Ambient modes (DP 107):
 - **Aurora and Ambient animations are generated by the lamp.** Only the scene,
   mode and speed are sent; no per-frame data flows from Home Assistant.
 - **A write-only DP reads back as unknown.** DP 105 is never part of a status
-  response, so the music `select` cannot show its own state.
+  response, so the music buttons and the payload field cannot show their own
+  state.
 - **A music write replaces all six sensitivities.** DP 105 carries the mode plus
   every mode's sensitivity; sending a payload with only one value changed still
   overwrites the other five.
+- **A short music payload resets every sensitivity to 50.** Anything under 8
+  bytes is padded by the lamp with its factory default of 50, so `AwE=` does not
+  mean "Classic, keep the rest" — it means Classic with everything back at 50.
 - **Music can be paused from a payload.** The same 8-byte record with byte 1 set
   to `0` pauses the effect on the colour of that moment, exactly as the app's
-  pause on the active mode does; `1` resumes it. The `select` only ever sends `1`,
-  so there is no pause control in Home Assistant.
+  pause on the active mode does; `1` resumes it. The six buttons only ever send
+  `1`; pausing needs the text field with byte 1 cleared.
 
 ## How this was worked out
 
@@ -232,7 +270,9 @@ write-only. A deliberate hex-versus-Base64 experiment showed the app Base64-
 decodes the value. The exact layout came from logging the Tuya cloud MQTT report
 for DP 105 while operating the app, which is the only place the written value can
 be observed. The run/pause meaning of byte 1 came from sending the same record
-with `0` and watching the lamp hold its current colour, like the app's pause.
+with `0` and watching the lamp hold its current colour, like the app's pause. The
+8-byte minimum came from writing `AwE=` and reading the lamp's own report
+`AwEyMjIyMjI=`: the lamp had filled every sensitivity with 50.
 
 ## License
 
