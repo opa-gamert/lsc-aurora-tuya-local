@@ -56,7 +56,7 @@ The value on DP 105 is **Base64** of exactly **8 bytes**:
 | Byte | Meaning | Range |
 |---|---|---|
 | 0 | active music mode | 1 = Rock, 2 = Jazz, 3 = Classic, 4 = Roll, 5 = Energy, 6 = Spectrum |
-| 1 | active flag | observed only as `1` |
+| 1 | run / pause | `1` = running, `0` = paused |
 | 2 | sensitivity Rock | 0–100 |
 | 3 | sensitivity Jazz | 0–100 |
 | 4 | sensitivity Classic | 0–100 |
@@ -67,6 +67,11 @@ The value on DP 105 is **Base64** of exactly **8 bytes**:
 The app resends the **whole record** on every change, including the five modes
 that were not touched. A single write therefore carries a mode and all six
 sensitivities together; the sensitivities are per mode, not one global value.
+
+Byte 1 is a run/pause flag: `1` lets the colours follow the music, `0` pauses the
+effect and the lamp holds the colour it happened to show at that instant — the
+same result as tapping the active mode again in the app. The `select` in Home
+Assistant always sends `1`, so choosing an option also resumes a paused effect.
 
 Example: Roll at 80 % everywhere
 
@@ -96,8 +101,11 @@ The six values this profile ships with are all at 80 %, for example
   `MicMusicFormatter` layout (version, power, id, option nibble, speed,
   sensitivity, three bytes, brightness, then 3-byte hue/saturation units). That
   layout does **not** apply to this firmware.
-- Byte 1 has only ever been seen as `1`; whether `0` stops the music is not
-  verified.
+- Byte 1 was identified by writing `06 00 50 50 50 50 50 50`
+  (`BgBQUFBQUFA=`: Spectrum, flag 0, 80 %). The lamp froze on the colour it was
+  showing at that moment, exactly like tapping the active mode again in the app,
+  while the identical record with `01` kept the colours moving. The cloud MQTT
+  report echoed the write, so the value really reached the lamp.
 
 ## Installation
 
@@ -126,7 +134,7 @@ rename them freely.
 | `light` Ambient | 102, 21, 24, 107 | ambient layer: on/off, colour wheel (HS), ambient modes 1–6 as effects |
 | `light` White | 103, 21, 22, 23 | white layer: on/off, brightness, colour temperature (2700–6500 K) |
 | `select` Ambient mode | 106 | `colour` or `mode`, i.e. static colour or animation |
-| `select` Music mode | 105 | Rock/Jazz/Classic/Roll/Energy/Spectrum, sensitivity 80 %; write-only, reads `unknown` |
+| `select` Music mode | 105 | Rock/Jazz/Classic/Roll/Energy/Spectrum at 80 %, always with the run flag set, so picking one also resumes a paused effect; write-only, reads `unknown` |
 | `number` Ambient speed | 108 | animation speed, 1–100 |
 | `number` Timer | 26 | countdown in seconds, 0–86400 |
 | `sensor` Timer remaining | 109 | diagnostic, minutes left |
@@ -149,7 +157,7 @@ The layers can be on at the same time; the lamp mixes them.
 | 102 | boolean | ambient layer | app tab 2 |
 | 103 | boolean | white layer | app tab 3 |
 | 104 | string | aurora scene | `"1"`–`"8"` |
-| 105 | string | music data | Base64 of 8 bytes: mode, flag, six per-mode sensitivities; write-only |
+| 105 | string | music data | Base64 of 8 bytes: mode, run/pause flag, six per-mode sensitivities; write-only |
 | 106 | string | ambient mode | `colour` or `mode` |
 | 107 | string | ambient mode | `"1"`–`"6"` |
 | 108 | integer | ambient speed | 1–100 |
@@ -205,6 +213,10 @@ Ambient modes (DP 107):
 - **A music write replaces all six sensitivities.** DP 105 carries the mode plus
   every mode's sensitivity; sending a payload with only one value changed still
   overwrites the other five.
+- **Music can be paused from a payload.** The same 8-byte record with byte 1 set
+  to `0` pauses the effect on the colour of that moment, exactly as the app's
+  pause on the active mode does; `1` resumes it. The `select` only ever sends `1`,
+  so there is no pause control in Home Assistant.
 
 ## How this was worked out
 
@@ -219,7 +231,8 @@ app displayed, and a local status monitor and `updatedps` confirmed the DP is
 write-only. A deliberate hex-versus-Base64 experiment showed the app Base64-
 decodes the value. The exact layout came from logging the Tuya cloud MQTT report
 for DP 105 while operating the app, which is the only place the written value can
-be observed.
+be observed. The run/pause meaning of byte 1 came from sending the same record
+with `0` and watching the lamp hold its current colour, like the app's pause.
 
 ## License
 
