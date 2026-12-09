@@ -165,17 +165,17 @@ entities:
         name: option
         optional: true
         mapping:
-          - dps_val: "0101000364320000006400006400786400f064003c6400b464012c64000000"
+          - dps_val: "AQFQUFBQUFA="
             value: "Rock"
-          - dps_val: "0101000264320000006400005000785000f050003c5000b450012c50000000"
+          - dps_val: "AgFQUFBQUFA="
             value: "Jazz"
-          - dps_val: "0101001264320000006400006400786400f064003c6400b464012c64000000"
+          - dps_val: "AwFQUFBQUFA="
             value: "Classic"
-          - dps_val: "0101010264320100006400006400786400f064003c6400b464012c64000000"
+          - dps_val: "BAFQUFBQUFA="
             value: "Roll"
-          - dps_val: "0101020064320100006400006400786400f064003c6400b464012c64"
+          - dps_val: "BQFQUFBQUFA="
             value: "Energy"
-          - dps_val: "0101031064320100006400006400786400f064003c6400b464012c64000000"
+          - dps_val: "BgFQUFBQUFA="
             value: "Spectrum"
   - entity: number
     name: "Ambient snelheid"
