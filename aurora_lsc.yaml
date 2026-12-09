@@ -156,27 +156,83 @@ entities:
             value: "Kleur"
           - dps_val: mode
             value: "Animatie"
-  - entity: select
-    name: "Muziekmodus"
-    icon: "mdi:music"
+  # Muzieklamp: elke knop start een mode met alle zes gevoeligheden op 80.
+  # Het tekstveld stuurt een eigen Base64-payload naar DP 105, bijvoorbeeld
+  # voor eigen helpers en automatiseringen.
+  - entity: button
+    name: "Rock"
+    icon: "mdi:music-note"
     dps:
       - id: 105
         type: string
-        name: option
+        name: button
         optional: true
         mapping:
           - dps_val: "AQFQUFBQUFA="
-            value: "Rock"
+            value: true
+  - entity: button
+    name: "Jazz"
+    icon: "mdi:music-note"
+    dps:
+      - id: 105
+        type: string
+        name: button
+        optional: true
+        mapping:
           - dps_val: "AgFQUFBQUFA="
-            value: "Jazz"
+            value: true
+  - entity: button
+    name: "Classic"
+    icon: "mdi:music-note"
+    dps:
+      - id: 105
+        type: string
+        name: button
+        optional: true
+        mapping:
           - dps_val: "AwFQUFBQUFA="
-            value: "Classic"
+            value: true
+  - entity: button
+    name: "Roll"
+    icon: "mdi:music-note"
+    dps:
+      - id: 105
+        type: string
+        name: button
+        optional: true
+        mapping:
           - dps_val: "BAFQUFBQUFA="
-            value: "Roll"
+            value: true
+  - entity: button
+    name: "Energy"
+    icon: "mdi:music-note"
+    dps:
+      - id: 105
+        type: string
+        name: button
+        optional: true
+        mapping:
           - dps_val: "BQFQUFBQUFA="
-            value: "Energy"
+            value: true
+  - entity: button
+    name: "Spectrum"
+    icon: "mdi:music-note"
+    dps:
+      - id: 105
+        type: string
+        name: button
+        optional: true
+        mapping:
           - dps_val: "BgFQUFBQUFA="
-            value: "Spectrum"
+            value: true
+  - entity: text
+    name: "Muziek payload"
+    icon: "mdi:console-line"
+    dps:
+      - id: 105
+        type: string
+        name: value
+        optional: true
   - entity: number
     name: "Ambient snelheid"
     icon: "mdi:speedometer"
