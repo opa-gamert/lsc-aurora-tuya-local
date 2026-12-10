@@ -22,7 +22,7 @@ addresses are in this repository.
 - Layer choice: Aurora, Ambient or White, freely combinable (DP 101 / 102 / 103).
   Each layer is exposed as its own `light` entity with dedicated controls:
   - **White light**: On/off (DP 103), brightness (DP 22) and colour temperature (DP 23, 2700–6500 K).
-  - **Ambient light**: On/off (DP 102), colour wheel (DP 24), ambient animation modes 1–6 (DP 107) directly as light effects, and the colour/animation switch (DP 106) as a `select`.
+  - **Ambient light**: On/off (DP 102), colour wheel (DP 24) and ambient animation modes 1–6 (DP 107) directly as light effects. DP 106 (colour vs. animation) is not exposed: the lamp follows whichever of DP 24 or DP 107 is written.
   - **Aurora light**: On/off (DP 101), colour brightness (DP 110) and aurora scenes 1–8 (DP 104) directly as light effects.
 - Ambient animation speed 1–100 (DP 108)
 - Countdown timer (DP 26 in seconds, DP 109 in minutes, both exposed: a `number`
@@ -106,12 +106,12 @@ service call:
 ```yaml
 action: text.set_value
 target:
-  entity_id: text.aurora_floor_lamp_muziek_payload
+  entity_id: text.aurora_floor_lamp_tekst_payload
 data:
   value: "BgBQUFBQUFA="   # Spectrum, paused, all six at 80 %
 ```
 
-The entity ID follows the device name, so `text.aurora_floor_lamp_muziek_payload`
+The entity ID follows the device name, so `text.aurora_floor_lamp_tekst_payload`
 becomes whatever prefix your own device uses.
 
 ### How it was established (9 December 2026)
@@ -155,7 +155,7 @@ Give the device a name you like; entity IDs are derived from it, for example
 `light.aurora_floor_lamp`, `light.aurora_floor_lamp_aurora`,
 `light.aurora_floor_lamp_ambient`, `light.aurora_floor_lamp_wit`,
 `number.aurora_floor_lamp_timer` and
-`text.aurora_floor_lamp_muziek_payload`. The friendly names in the profile can
+`text.aurora_floor_lamp_tekst_payload`. The friendly names in the profile can
 be renamed freely.
 
 ## Entities
@@ -166,9 +166,8 @@ be renamed freely.
 | `light` Aurora | 101, 110, 104 | aurora layer: on/off, colour brightness, scenes 1–8 as effects |
 | `light` Ambient | 102, 21, 24, 107 | ambient layer: on/off, colour wheel (HS), ambient modes 1–6 as effects |
 | `light` White | 103, 21, 22, 23 | white layer: on/off, brightness, colour temperature (2700–6500 K) |
-| `select` Ambient mode | 106 | `colour` or `mode`, i.e. static colour or animation |
 | `button` Music mode ×6 | 105 | Rock/Jazz/Classic/Roll/Energy/Spectrum, each sending the full record with all six sensitivities at 80 % and the run flag set, so pressing one also resumes a paused effect; write-only, so the buttons carry no state |
-| `text` Music payload | 105 | sends the typed Base64 straight to DP 105, e.g. `BgBQUFBQUFA=` to pause; write-only |
+| `text` Tekst payload | 105 | sends the typed Base64 straight to DP 105, e.g. `BgBQUFBQUFA=` to pause; write-only |
 | `number` Ambient speed | 108 | animation speed, 1–100 |
 | `number` Timer | 26 | countdown in seconds, 0–86400 |
 | `sensor` Timer remaining | 109 | diagnostic, minutes left |
@@ -192,7 +191,7 @@ The layers can be on at the same time; the lamp mixes them.
 | 103 | boolean | white layer | app tab 3 |
 | 104 | string | aurora scene | `"1"`–`"8"` |
 | 105 | string | music data | Base64 of 8 bytes: mode, run/pause flag, six per-mode sensitivities; write-only |
-| 106 | string | ambient mode | `colour` or `mode` |
+| 106 | string | ambient colour vs. animation | `colour` or `mode`; not exposed — the lamp switches by itself when DP 24 or DP 107 is written |
 | 107 | string | ambient mode | `"1"`–`"6"` |
 | 108 | integer | ambient speed | 1–100 |
 | 109 | integer | countdown | minutes; the same countdown as DP 26 |
