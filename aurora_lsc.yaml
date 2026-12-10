@@ -143,22 +143,10 @@ entities:
           - target_range:
               min: 2700
               max: 6500
-  - entity: select
-    name: "Ambient modus"
-    icon: "mdi:palette-swatch"
-    dps:
-      - id: 106
-        type: string
-        name: option
-        optional: true
-        mapping:
-          - dps_val: colour
-            value: "Kleur"
-          - dps_val: mode
-            value: "Animatie"
   # Muzieklamp: elke knop start een mode met alle zes gevoeligheden op 80.
   # Het tekstveld stuurt een eigen Base64-payload naar DP 105, bijvoorbeeld
   # voor eigen helpers en automatiseringen.
+  # Uitleg: https://github.com/opa-gamert/lsc-aurora-tuya-local#music-mode-dp-105
   - entity: button
     name: "Rock"
     icon: "mdi:music-note"
@@ -226,7 +214,7 @@ entities:
           - dps_val: "BgFQUFBQUFA="
             value: true
   - entity: text
-    name: "Muziek payload"
+    name: "Tekst payload"
     icon: "mdi:console-line"
     dps:
       - id: 105
